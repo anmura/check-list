@@ -46,6 +46,7 @@ const I = {
   back: () => svg(20, '<path d="M15 5l-7 7 7 7"></path>', 2.2),
   bell: (w = 22) => svg(w, '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16z"></path><path d="M10 20.5a2 2 0 0 0 4 0"></path>', 2.1),
   pencil: () => svg(21, '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"></path><path d="M13.5 6.5l4 4"></path>', 2.1),
+  trash: () => svg(18, '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path>'),
   reset: () => svg(18, '<path d="M20 11a8 8 0 1 0-2.3 5.7"></path><path d="M20 4v7h-7"></path>'),
   chev: () => svg(20, '<path d="M9 5l7 7-7 7"></path>'),
   plus: () => svg(20, '<path d="M12 5v14"></path><path d="M5 12h14"></path>', 2.4),
@@ -198,6 +199,7 @@ const ui = {
   listId: null,
   sheet: false,
   confirmDelete: false,
+  confirmClear: false,
   permError: false,
   draft: null,
 };
@@ -240,6 +242,7 @@ function go(screen, listId) {
   if (listId !== undefined) ui.listId = listId;
   ui.sheet = false;
   ui.confirmDelete = false;
+  ui.confirmClear = false;
   ui.draft = null;
   uiScroll = 0;
   render();
@@ -312,6 +315,46 @@ function scrollEditor() {
   if (b) b.style.transform = t;
 }
 
+const plural = (n, one, few, many) =>
+  n % 10 === 1 && n % 100 !== 11 ? one : (n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14)) ? few : many;
+
+/** Re-render without losing the scroll position of the list. */
+function renderKeep() {
+  const body = app.querySelector('.body');
+  const top = body ? body.scrollTop : 0;
+  render();
+  const nb = app.querySelector('.body');
+  if (nb) nb.scrollTop = top;
+}
+
+/** Removes done items; empty lines left without a group around them go too. */
+function removeDone(list) {
+  const out = [];
+  for (const line of list.text.split('\n')) {
+    const name = line.trim();
+    if (name && list.done[name]) continue;
+    if (!name && (!out.length || !out[out.length - 1].trim())) continue;
+    out.push(line);
+  }
+  while (out.length && !out[out.length - 1].trim()) out.pop();
+  list.text = out.join('\n');
+  list.done = {};
+}
+
+let toastTimer = null;
+function showUndo(text, onUndo) {
+  document.querySelector('.toast')?.remove();
+  clearTimeout(toastTimer);
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.setAttribute('role', 'status');
+  t.innerHTML = `<span></span><button type="button">Вернуть</button>`;
+  t.querySelector('span').textContent = text;
+  t.querySelector('button').addEventListener('click', () => { t.remove(); clearTimeout(toastTimer); onUndo(); });
+  document.body.append(t);
+  toastTimer = setTimeout(() => t.remove(), 5000);
+}
+
 /* ---------- Screens ---------- */
 function renderLists() {
   const n = data.lists.length;
@@ -360,7 +403,12 @@ function renderList(list) {
           <button class="tick" data-act="toggle" data-name="${esc(row.name)}" role="checkbox" aria-checked="${d}" aria-label="${esc(row.name)}"><span class="box">${I.check(11, 3.4)}</span></button><span class="name">${esc(row.name)}</span>
         </div>`;
     }).join('') + '</div>' +
-      (s.done ? `<div class="foot"><button class="ghost" data-act="reset">${I.reset()}Снять все отметки</button></div>` : '');
+      (!s.done ? '' : ui.confirmClear
+        ? `<div class="confirm" style="padding-top:16px"><span>Удалить ${s.done} ${plural(s.done, 'пункт', 'пункта', 'пунктов')}?</span>
+            <button class="danger-btn" data-act="clear-yes">Удалить</button>
+            <button class="ghost" data-act="clear-no">Отмена</button></div>`
+        : `<div class="foot"><button class="ghost" data-act="reset">${I.reset()}Снять отметки</button>
+            <button class="ghost delete" data-act="clear-done">${I.trash()}Удалить отмеченные</button></div>`);
   }
   return `<div class="screen">
     <header class="head">
@@ -536,6 +584,7 @@ app.addEventListener('click', async (e) => {
     case 'toggle': {
       const name = el.dataset.name;
       if (list.done[name]) delete list.done[name]; else list.done[name] = true;
+      ui.confirmClear = false;
       save();
       const body = app.querySelector('.body');
       const top = body ? body.scrollTop : 0;
@@ -544,7 +593,26 @@ app.addEventListener('click', async (e) => {
       if (nb) nb.scrollTop = top;
       return;
     }
-    case 'reset': list.done = {}; save(); return render();
+    case 'reset': list.done = {}; ui.confirmClear = false; save(); return renderKeep();
+    case 'clear-done': ui.confirmClear = true; return renderKeep();
+    case 'clear-no': ui.confirmClear = false; return renderKeep();
+    case 'clear-yes': {
+      const id = list.id;
+      const before = { text: list.text, done: { ...list.done } };
+      removeDone(list);
+      ui.confirmClear = false;
+      save();
+      renderKeep();
+      showUndo('Отмеченные пункты удалены', () => {
+        const l = byId(id);
+        if (!l) return;
+        l.text = before.text;
+        l.done = before.done;
+        save();
+        if (ui.screen === 'list' && ui.listId === l.id) renderKeep();
+      });
+      return;
+    }
     case 'delete': ui.draft = readEditor(); ui.confirmDelete = true; return render();
     case 'delete-no': ui.draft = readEditor(); ui.confirmDelete = false; return render();
     case 'delete-yes':

@@ -290,3 +290,14 @@ h1 {
 .li-ghost.done .box { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .li-ghost.done .name { color: var(--done); text-decoration: line-through; }
 .li-drop { position: absolute; left: 18px; right: 18px; height: 3px; border-radius: 2px; background: var(--accent); z-index: 2; pointer-events: none; }
+
+/* Undo bar after removing done items */
+.toast {
+  position: fixed; left: 14px; right: 14px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 16px; border-radius: 16px; background: #2A2717; color: #F2EFE3;
+  font-size: 15px; font-weight: 600; box-shadow: 0 10px 24px var(--shadow); animation: up .2s ease-out;
+}
+:root[data-theme="dark"] .toast { background: #3B3729; }
+.toast button { background: none; border: 0; color: var(--accent); font-weight: 700; font-size: 15px; padding: 8px 0; min-height: 44px; }
+.foot { flex-wrap: wrap; gap: 4px; }

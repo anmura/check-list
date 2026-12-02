@@ -32,4 +32,24 @@ if lines:
     xml = xml.replace("</manifest>", lines + "</manifest>")
 manifest.write_text(xml, encoding="utf-8")
 
+# Tell the app how it was started: "restored" when Android brings back an app it
+# closed in the background (switching apps), "fresh" when the user opened it anew.
+activity = Path("android/app/src/main/java/io/github/anmura/checklist/MainActivity.java")
+activity.write_text("""package io.github.anmura.checklist;
+
+import android.os.Bundle;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        getSharedPreferences("CapacitorStorage", MODE_PRIVATE)
+            .edit()
+            .putString("checklist.launch", savedInstanceState != null ? "restored" : "fresh")
+            .commit();
+        super.onCreate(savedInstanceState);
+    }
+}
+""", encoding="utf-8")
+
 print(f"Android project patched: version {version} ({build})")

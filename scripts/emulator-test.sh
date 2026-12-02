@@ -25,3 +25,11 @@ adb shell pidof "$PKG" || echo "App process is gone"
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 sleep 10
 node scripts/cdp.mjs check
+
+# The user closes the app themselves (like swiping it away) and opens it again:
+# the main page with all lists must open.
+adb shell am force-stop "$PKG"
+sleep 2
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+sleep 10
+node scripts/cdp.mjs check-lists

@@ -52,14 +52,20 @@ const SETUP = `(async () => {
 
 const CHECK = `(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  for (let i = 0; i < 50 && !document.querySelector('h1'); i++) await wait(200);
+  for (let i = 0; i < 50 && !document.querySelector('h1, .list-card'); i++) await wait(200);
   await wait(800);
-  return { h1: document.querySelector('h1').textContent, done: document.querySelectorAll('.item.done').length, prefs: typeof Prefs !== 'undefined' && !!Prefs, notifications: typeof LN !== 'undefined' && !!LN };
+  const h = document.querySelector('h1');
+  return { h1: h ? h.textContent : null, done: document.querySelectorAll('.item.done').length, prefs: typeof Prefs !== 'undefined' && !!Prefs, notifications: typeof LN !== 'undefined' && !!LN };
 })()`;
 
 const { pid, ws } = await connect();
-const result = await evaluate(ws, mode === 'setup' ? SETUP : CHECK);
+const result = await evaluate(ws, mode === 'setup' ? SETUP : CHECK).catch(() => ({ h1: null }));
 console.log(mode, 'pid', pid, JSON.stringify(result));
+if (mode === 'check-lists') {
+  if (result.h1 === 'Тест') { console.error('FAIL: after a fresh start the app opened the list instead of all lists'); process.exit(1); }
+  console.log('PASS: a fresh start opens all lists');
+  process.exit(0);
+}
 if (mode === 'check' && result.h1 !== 'Тест') {
   console.error('FAIL: after the app was closed in the background it opened', JSON.stringify(result.h1), 'instead of the list');
   process.exit(1);

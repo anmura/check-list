@@ -220,6 +220,10 @@ function saveUi() {
   if (Prefs) Prefs.set({ key: UI_KEY, value: raw }).catch(() => {});
 }
 async function loadUi() {
+  // Opened anew by the user (not brought back after switching apps): start on all lists.
+  try {
+    if (Prefs && (await Prefs.get({ key: 'checklist.launch' })).value === 'fresh') return;
+  } catch (e) { /* unknown: restore as before */ }
   let raw = null;
   try { if (Prefs) raw = (await Prefs.get({ key: UI_KEY })).value; } catch (e) { /* ignore */ }
   if (!raw) { try { raw = localStorage.getItem(UI_KEY); } catch (e) { /* ignore */ } }

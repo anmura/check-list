@@ -25,6 +25,7 @@ adb shell pidof "$PKG" || echo "App process is gone"
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 sleep 10
 node scripts/cdp.mjs check
+node scripts/cdp.mjs drag || DRAG_FAILED=1
 
 # The user closes the app themselves (like swiping it away) and opens it again:
 # the main page with all lists must open.
@@ -33,3 +34,5 @@ sleep 2
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 sleep 10
 node scripts/cdp.mjs check-lists
+
+[ -z "${DRAG_FAILED:-}" ] || { echo "Drag test failed"; exit 1; }

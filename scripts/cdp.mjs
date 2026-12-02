@@ -59,6 +59,34 @@ const CHECK = `(async () => {
 })()`;
 
 const { pid, ws } = await connect();
+
+if (mode === 'drag') {
+  // Real touches through Android's input system: hold the first item, drag it below the second.
+  const adb = (c) => execSync(`adb shell ${c}`);
+  await evaluate(ws, `window.__t = null; addEventListener('touchstart', (e) => { window.__t = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { once: true, capture: true }); true`);
+  adb('input tap 1000 2000');
+  await sleep(800);
+  const cal = await evaluate(ws, `({ t: window.__t, dpr: devicePixelRatio, items: [...document.querySelectorAll('.card .item')].map((e) => { const r = e.getBoundingClientRect(); return { name: e.querySelector('.name').textContent, x: r.x + 120, y: r.y + r.height / 2, bottom: r.bottom }; }) })`);
+  console.log('calibration', JSON.stringify(cal));
+  const dpr = cal.dpr, offX = 1000 / dpr - cal.t.x, offY = 2000 / dpr - cal.t.y;
+  const sx = Math.round((cal.items[0].x + offX) * dpr);
+  const sy = Math.round((cal.items[0].y + offY) * dpr);
+  const ty = Math.round((cal.items[1].bottom + 6 + offY) * dpr);
+  adb(`input motionevent DOWN ${sx} ${sy}`);
+  await sleep(900);
+  const lifted = await evaluate(ws, `!!document.querySelector('.li-ghost')`);
+  for (let y = sy; y <= ty; y += 40) adb(`input motionevent MOVE ${sx} ${y}`);
+  adb(`input motionevent MOVE ${sx} ${ty}`);
+  await sleep(300);
+  adb(`input motionevent UP ${sx} ${ty}`);
+  await sleep(800);
+  const order = await evaluate(ws, `[...document.querySelectorAll('.card .item .name')].map((e) => e.textContent)`);
+  console.log('drag lifted', lifted, 'order', JSON.stringify(order));
+  if (!lifted || order[0] === cal.items[0].name) { console.error('FAIL: holding and dragging did not move the item'); process.exit(1); }
+  console.log('PASS: hold and drag moved the item');
+  process.exit(0);
+}
+
 const result = await evaluate(ws, mode === 'setup' ? SETUP : CHECK).catch(() => ({ h1: null }));
 console.log(mode, 'pid', pid, JSON.stringify(result));
 if (mode === 'check-lists') {

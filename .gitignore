@@ -4,3 +4,4 @@ dist/
 www/fonts/*.woff2
 *.jks
 *.keystore
+www/version.js

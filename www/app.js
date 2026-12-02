@@ -380,6 +380,7 @@ function renderLists() {
         </button>`;
     }).join('') + `<button class="new-list" data-act="new">${I.plus()}Новый список</button></div>`;
   }
+  if (window.APP_VERSION) body += `<p class="version">Версия ${esc(window.APP_VERSION)}</p>`;
   return `<div class="screen">
     <header class="head top"><div class="theme-row">
       <button class="icon-btn" data-act="theme" aria-label="${theme === 'dark' ? 'Светлая тема' : 'Ночная тема'}">${theme === 'dark' ? I.sun() : I.moon()}</button>

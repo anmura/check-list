@@ -52,4 +52,6 @@ public class MainActivity extends BridgeActivity {
 }
 """, encoding="utf-8")
 
+Path("www/version.js").write_text(f'window.APP_VERSION = "{version}";\n', encoding="utf-8")
+
 print(f"Android project patched: version {version} ({build})")

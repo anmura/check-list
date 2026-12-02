@@ -301,3 +301,5 @@ h1 {
 :root[data-theme="dark"] .toast { background: #3B3729; }
 .toast button { background: none; border: 0; color: var(--accent); font-weight: 700; font-size: 15px; padding: 8px 0; min-height: 44px; }
 .foot { flex-wrap: wrap; gap: 4px; }
+
+.version { margin: 24px 0 0; text-align: center; font-size: 13px; color: var(--placeholder); }

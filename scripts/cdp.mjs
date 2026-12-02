@@ -64,11 +64,15 @@ if (mode === 'drag') {
   // Real touches through Android's input system: hold the first item, drag it below the second.
   const adb = (c) => execSync(`adb shell ${c}`);
   await evaluate(ws, `window.__t = null; addEventListener('touchstart', (e) => { window.__t = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { once: true, capture: true }); true`);
-  adb('input tap 1000 2000');
+  const [W, H] = execSync('adb shell wm size').toString().match(/(\d+)x(\d+)/).slice(1).map(Number);
+  const tapX = Math.round(W * 0.9), tapY = Math.round(H * 0.8);
+  console.log('screen', W, H);
+  adb(`input tap ${tapX} ${tapY}`);
   await sleep(800);
   const cal = await evaluate(ws, `({ t: window.__t, dpr: devicePixelRatio, items: [...document.querySelectorAll('.card .item')].map((e) => { const r = e.getBoundingClientRect(); return { name: e.querySelector('.name').textContent, x: r.x + 120, y: r.y + r.height / 2, bottom: r.bottom }; }) })`);
   console.log('calibration', JSON.stringify(cal));
-  const dpr = cal.dpr, offX = 1000 / dpr - cal.t.x, offY = 2000 / dpr - cal.t.y;
+  if (!cal.t) { console.error('FAIL: calibration tap not received'); process.exit(1); }
+  const dpr = cal.dpr, offX = tapX / dpr - cal.t.x, offY = tapY / dpr - cal.t.y;
   const sx = Math.round((cal.items[0].x + offX) * dpr);
   const sy = Math.round((cal.items[0].y + offY) * dpr);
   const ty = Math.round((cal.items[1].bottom + 6 + offY) * dpr);
